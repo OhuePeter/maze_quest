@@ -46,7 +46,7 @@ class Player:
         if keys[pygame.K_d]:
             dx += self.speed * dt
 
-        collision_system.move(
+        return collision_system.move(
             self,
             dx,
             dy

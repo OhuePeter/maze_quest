@@ -23,6 +23,8 @@ class CollisionSystem:
 
     def move(self, player, dx, dy):
 
+        hit = False
+
         # Move horizontally
         player.x += dx
         player.rect.x = int(player.x)
@@ -38,6 +40,7 @@ class CollisionSystem:
                     player.rect.left = wall.right
 
                 player.x = player.rect.x
+                hit = True
 
         # Move vertically
         player.y += dy
@@ -54,3 +57,6 @@ class CollisionSystem:
                     player.rect.top = wall.bottom
 
                 player.y = player.rect.y
+                hit = True
+
+        return hit

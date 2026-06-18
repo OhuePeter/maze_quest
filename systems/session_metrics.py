@@ -12,6 +12,8 @@ class SessionMetrics:
 
         self.start_time = None
 
+        self.end_time = None
+
         self.distance_traveled = 0.0
 
         self.coins_collected = 0
@@ -31,6 +33,16 @@ class SessionMetrics:
         self.levels_completed = 0
 
         self.previous_position = None
+
+    def session_time(self):
+
+        if self.start_time is None:
+            return 0
+
+        return (
+            datetime.now() -
+            self.start_time
+        ).total_seconds()
 
     def update_player_position(
         self,
@@ -54,12 +66,10 @@ class SessionMetrics:
         dx = x - old_x
         dy = y - old_y
 
-        distance = (
+        self.distance_traveled += (
             dx * dx +
             dy * dy
         ) ** 0.5
-
-        self.distance_traveled += distance
 
         self.previous_position = (
             x,
@@ -79,10 +89,7 @@ class SessionMetrics:
         if self.start_time is None:
             return
 
-        duration = (
-            datetime.now() -
-            self.start_time
-        ).total_seconds()
+        duration = self.session_time()
 
         file_exists = (
             self.csv_file.exists()
@@ -116,3 +123,4 @@ class SessionMetrics:
                     2
                 )
             ])
+

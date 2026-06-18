@@ -20,11 +20,21 @@ from world.tilemap import TileMap
 
 from systems.collision import CollisionSystem
 
+from systems.patient_profile import PatientProfile
+
 from save_manager import SaveManager
 
 class Game:
 
     def __init__(self):
+
+        self.patient = PatientProfile()
+
+        name = input(
+            "Enter participant first name: "
+        )
+
+        self.patient.set_name(name)
 
         pygame.init()
 
@@ -35,6 +45,8 @@ class Game:
         pygame.display.set_caption(TITLE)
 
         self.particles = ParticleSystem()
+
+        self.wall_hits = 0
 
         self.metrics = SessionMetrics()
 
@@ -51,6 +63,8 @@ class Game:
         self.hud = HUD()
 
         self.level_loader = LevelLoader()
+
+        self.level_complete_message = ""
 
         self.save_manager = SaveManager()
 
@@ -70,6 +84,11 @@ class Game:
         self.big_font = pygame.font.SysFont(
             FONT_NAME,
             64
+        )
+
+        self.font = pygame.font.SysFont(
+            FONT_NAME,
+            28
         )
 
         self.camera = Camera()
@@ -154,6 +173,28 @@ class Game:
                             self.current_level
                         )
             
+            if self.state == "level_complete":
+
+                if event.type in (
+                    pygame.KEYDOWN,
+                    pygame.MOUSEBUTTONDOWN
+                ):
+                    self.load_level(
+                        self.current_level
+                    )
+
+                    self.transition.start()
+
+                    self.state = "playing"
+
+            if self.state == "victory":
+
+                if event.type == pygame.KEYDOWN:
+
+                    if event.key == pygame.K_ESCAPE:
+
+                        self.state = "menu"
+
             if self.state == "menu":
 
                 result = self.menu.handle_event(
@@ -189,10 +230,14 @@ class Game:
 
         self.transition.update(dt)
 
-        self.player.update(
+        wall_hit = self.player.update(
             dt,
             self.collision_system
         )
+
+        if wall_hit:
+            self.wall_hits += 1
+            self.score = max(0, self.score - WALL_HIT_PENALTY)
 
         self.metrics.update_player_position(
             self.player.rect.centerx,
@@ -294,14 +339,31 @@ class Game:
                 )
 
                 self.metrics.save_session()
+
+                if self.wall_hits > 15:
+                    self.level_complete_message = (
+                        self.patient.encouragement_message()
+                    )
+
+                else:
+                    self.level_complete_message = (
+                        self.patient.success_message()
+                    )
                     
                 self.state = "victory"
 
             else:
 
-                self.load_level(
-                    self.current_level
-                )
+                if self.wall_hits > 10:
+                    self.level_complete_message = (
+                        self.patient.encouragement_message()
+                    )
+                else:
+                    self.level_complete_message = (
+                        self.patient.success_message()
+                    )
+
+                self.state = "level_complete"
 
     # ---------------------------------
     # DRAW GAME
@@ -325,16 +387,68 @@ class Game:
             self.screen
         )
 
+        elapsed = int(
+            self.metrics.session_time()
+        )
+
+        minutes = elapsed // 60
+        seconds = elapsed % 60
+
+        timer_text = (
+        f"{minutes:02}:{seconds:02}"
+        )
+
         self.hud.draw(
             self.screen,
             self.current_level,
             self.score,
-            len(self.coins)
-        )
+            len(self.coins),
+            timer_text,
+            self.wall_hits
+        )       
 
         self.transition.draw(
             self.screen
         )
+
+    # ---------------------------------
+    # LEVEL COMPLETE SCREEN
+    # ---------------------------------
+
+    def draw_level_complete(self):
+
+        self.screen.fill(BACKGROUND)
+
+        completed = self.current_level - 1
+
+        lines = [
+            f"Level {completed} Complete!",
+            "",
+            self.level_complete_message,
+            "",
+            f"Score so far: {self.score}",
+            "",
+            "Press any key to continue"
+        ]
+
+        y = HEIGHT // 2 - len(lines) * 25
+
+        for line in lines:
+
+            surf = self.font.render(
+                line,
+                True,
+                WHITE
+            )
+
+            rect = surf.get_rect(
+                centerx=WIDTH // 2,
+                y=y
+            )
+
+            self.screen.blit(surf, rect)
+
+            y += 50
 
     # ---------------------------------
     # VICTORY SCREEN
@@ -342,27 +456,92 @@ class Game:
 
     def draw_victory(self):
 
-        self.screen.fill(
-            BACKGROUND
+        self.screen.fill(BACKGROUND)
+
+        elapsed = int(
+            self.metrics.session_time()
         )
 
+        minutes = elapsed // 60
+        seconds = elapsed % 60
+
+        accuracy = max(
+            0,
+            100 - self.wall_hits * 5
+        )
+
+        if accuracy >= 90:
+
+            rating = "Excellent"
+        
+        elif accuracy >= 75:
+
+            rating = "Good"
+        
+        else:
+
+            rating = "Needs Improvement"
+
         title = self.big_font.render(
-            "Training Complete",
+            "Session Complete",
             True,
             NEON_GREEN
         )
 
-        rect = title.get_rect(
-            center=(
-                WIDTH // 2,
-                HEIGHT // 2
-            )
-        )
-
         self.screen.blit(
             title,
-            rect
+            (120, 40)
         )
+
+        lines = [
+
+            f"Participant: {self.patient.first_name}",
+
+            f"Session Time: {minutes:02}:{seconds:02}",
+
+            f"Levels Completed: 5 / 5",
+
+            f"Coins Collected: {self.score}",
+
+            f"Distance: {int(self.metrics.distance_traveled)}",
+
+            f"Wall Contacts: {self.wall_hits}",
+
+            f"Performance Rating: {rating}",
+
+            "",
+
+            self.level_complete_message,
+
+            "",
+
+            "Vision and Kinematics Group (ViKinG)", 
+
+            "Queen's University",
+
+            "Connected Minds Program",
+
+            "",            
+
+            "Press ESC to return to menu"
+        ]
+
+        y = 150
+
+        for line in lines:
+
+            text = self.font.render(
+                line,
+                True,
+                WHITE
+            )
+
+            self.screen.blit(
+                text,
+                (150, y)
+            )
+
+            y += 35
 
     # ---------------------------------
     # DRAW
@@ -379,6 +558,10 @@ class Game:
         elif self.state == "playing":
 
             self.draw_game()
+
+        elif self.state == "level_complete":
+
+            self.draw_level_complete()
 
         elif self.state == "victory":
 
