@@ -6,6 +6,85 @@ import pygame
 
 from settings import *
 
+class AnimatedButton:
+
+    def __init__(self, rect, text):
+
+        self.rect = rect
+        self.text = text
+
+        self.scale = 1.0
+
+    def update(self):
+
+        mouse = pygame.mouse.get_pos()
+
+        if self.rect.collidepoint(mouse):
+
+            self.scale += (
+                1.08 - self.scale
+            ) * 0.15
+
+        else:
+
+            self.scale += (
+                1.0 - self.scale
+            ) * 0.15
+
+    def draw(
+        self,
+        screen,
+        font
+    ):
+
+        width = int(
+            self.rect.width * self.scale
+        )
+
+        height = int(
+            self.rect.height * self.scale
+        )
+
+        rect = pygame.Rect(
+            0,
+            0,
+            width,
+            height
+        )
+
+        rect.center = self.rect.center
+
+        pygame.draw.rect(
+            screen,
+            (25, 45, 70),
+            rect,
+            border_radius=15
+        )
+
+        pygame.draw.rect(
+            screen,
+            (0, 220, 255),
+            rect,
+            2,
+            border_radius=15
+        )
+
+        text_surface = font.render(
+            self.text,
+            True,
+            (255,255,255)
+        )
+
+        text_rect = (
+            text_surface.get_rect(
+                center=rect.center
+            )
+        )
+
+        screen.blit(
+            text_surface,
+            text_rect
+        )
 
 class MainMenu:
 

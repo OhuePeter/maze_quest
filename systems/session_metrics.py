@@ -1,5 +1,3 @@
-# systems/session_metrics.py
-
 import csv
 from pathlib import Path
 from datetime import datetime
@@ -8,21 +6,75 @@ class SessionMetrics:
 
     def __init__(self):
 
-        self.start_time = None
-
         self.csv_file = Path(
             "session_log.csv"
         )
+
+        self.start_time = None
+
+        self.distance_traveled = 0.0
+
+        self.coins_collected = 0
+
+        self.levels_completed = 0
+
+        self.previous_position = None
 
     def begin(self):
 
         self.start_time = datetime.now()
 
-    def save_session(
+        self.distance_traveled = 0.0
+
+        self.coins_collected = 0
+
+        self.levels_completed = 0
+
+        self.previous_position = None
+
+    def update_player_position(
         self,
-        level,
-        coins
+        x,
+        y
     ):
+
+        if self.previous_position is None:
+
+            self.previous_position = (
+                x,
+                y
+            )
+
+            return
+
+        old_x, old_y = (
+            self.previous_position
+        )
+
+        dx = x - old_x
+        dy = y - old_y
+
+        distance = (
+            dx * dx +
+            dy * dy
+        ) ** 0.5
+
+        self.distance_traveled += distance
+
+        self.previous_position = (
+            x,
+            y
+        )
+
+    def add_coin(self):
+
+        self.coins_collected += 1
+
+    def complete_level(self):
+
+        self.levels_completed += 1
+
+    def save_session(self):
 
         if self.start_time is None:
             return
@@ -48,15 +100,19 @@ class SessionMetrics:
 
                 writer.writerow([
                     "timestamp",
-                    "duration",
-                    "level",
-                    "coins"
+                    "duration_seconds",
+                    "coins_collected",
+                    "levels_completed",
+                    "distance_traveled"
                 ])
 
             writer.writerow([
                 datetime.now(),
                 round(duration, 2),
-                level,
-                coins
+                self.coins_collected,
+                self.levels_completed,
+                round(
+                    self.distance_traveled,
+                    2
+                )
             ])
-

@@ -4,6 +4,8 @@ import pygame
 
 from settings import *
 
+from systems.camera import Camera
+
 from systems.particles import ParticleSystem
 from systems.session_metrics import SessionMetrics
 from ui.transitions import FadeTransition
@@ -69,6 +71,8 @@ class Game:
             FONT_NAME,
             64
         )
+
+        self.camera = Camera()
 
     # ---------------------------------
     # LEVEL LOADING
@@ -136,6 +140,20 @@ class Game:
             if event.type == pygame.QUIT:
                 self.running = False
 
+            if self.state == "playing":
+
+                if event.type == pygame.KEYDOWN:
+
+                    if event.key == pygame.K_ESCAPE:
+
+                        self.state = "menu"
+
+                    elif event.key == pygame.K_r:
+
+                        self.load_level(
+                            self.current_level
+                        )
+            
             if self.state == "menu":
 
                 result = self.menu.handle_event(
@@ -176,9 +194,18 @@ class Game:
             self.collision_system
         )
 
+        self.metrics.update_player_position(
+            self.player.rect.centerx,
+            self.player.rect.centery
+        )
+
         self.check_coins()
 
         self.check_exit()
+
+        self.camera.update(
+            self.player
+        )
 
     # ---------------------------------
     # COIN COLLECTION
@@ -209,6 +236,8 @@ class Game:
             )
 
                 self.score += 1
+
+                self.metrics.add_coin()
 
             else:
                 remaining.append(
@@ -241,6 +270,8 @@ class Game:
         if self.player.rect.colliderect(
             exit_rect
         ):
+            
+            self.metrics.complete_level()
 
             self.current_level += 1
 
@@ -262,11 +293,8 @@ class Game:
                     self.save_data
                 )
 
-                self.metrics.save_session(
-                    self.current_level,
-                    self.score
-            )
-
+                self.metrics.save_session()
+                    
                 self.state = "victory"
 
             else:
